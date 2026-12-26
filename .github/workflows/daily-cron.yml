@@ -12,15 +12,29 @@ jobs:
     steps:
       - name: Call FastAPI /api/jobs/daily-refresh (wakes Render Free if asleep)
         env:
-          BACKEND_URL: ${{ secrets.RENDER_BACKEND_URL }}
-          JOB_SECRET: ${{ secrets.JOB_SECRET }}
+          RAW_URL: ${{ secrets.RENDER_BACKEND_URL }}
+          RAW_SECRET: ${{ secrets.JOB_SECRET }}
         run: |
-          if [ -z "$BACKEND_URL" ] || [ -z "$JOB_SECRET" ]; then
+          if [ -z "$RAW_URL" ] || [ -z "$RAW_SECRET" ]; then
             echo "Set RENDER_BACKEND_URL and JOB_SECRET in GitHub Repo Settings -> Secrets -> Actions."
             exit 1
           fi
-          curl --fail --show-error --silent \
+
+          # Clean accidental spaces, newlines, trailing slashes, or trailing /api
+          CLEAN_URL="$(printf '%s' "$RAW_URL" | tr -d '[:space:]')"
+          CLEAN_URL="${CLEAN_URL%/}"
+          CLEAN_URL="${CLEAN_URL%/api}"
+          case "$CLEAN_URL" in
+            http://*|https://*) ;;
+            *) CLEAN_URL="https://${CLEAN_URL}" ;;
+          esac
+
+          CLEAN_SECRET="$(printf '%s' "$RAW_SECRET" | tr -d '\r\n' | xargs)"
+
+          curl --fail-with-body --show-error --silent \
             --retry 3 --retry-delay 15 --max-time 90 \
-            -X POST "${BACKEND_URL%/}/api/jobs/daily-refresh" \
-            -H "X-Job-Secret: ${JOB_SECRET}" \
+            -X POST "${CLEAN_URL}/api/jobs/daily-refresh" \
+            -H "X-Job-Secret: ${CLEAN_SECRET}" \
             -H "Content-Type: application/json"
+          echo ""
+          echo "Daily refresh succeeded!"
