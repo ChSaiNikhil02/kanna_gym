@@ -78,11 +78,17 @@ async def invalid_uuid_handler(_request: Request, _exc: InvalidTextRepresentatio
     )
 
 
-@app.get("/api/health", tags=["Health"])
+@app.api_route("/api/health", methods=["GET", "HEAD"], tags=["Health"])
 def health():
     with get_conn() as conn:
         conn.execute("SELECT 1")
     return {"success": True, "status": "ok", "stack": "FastAPI + PostgreSQL", "database": "connected"}
+
+
+@app.api_route("/api/ping", methods=["GET", "HEAD"], tags=["Health"])
+def ping():
+    # Tiny 2-byte keep-alive endpoint for cron-job.org / UptimeRobot (never hits "output too large")
+    return "ok"
 
 
 app.include_router(auth.router, prefix="/api")
