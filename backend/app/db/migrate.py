@@ -5,7 +5,8 @@ from app.core.database import _build_conninfo
 
 
 def migrate() -> None:
-    print(f'[Migrate] Connecting to PostgreSQL {settings.DB_HOST}:{settings.DB_PORT} / "{settings.DB_NAME}"...')
+    target = settings.DATABASE_URL.split("@")[-1].split("?")[0] if settings.DATABASE_URL else f'{settings.DB_HOST}:{settings.DB_PORT} / "{settings.DB_NAME}"'
+    print(f"[Migrate] Connecting to PostgreSQL {target}...")
     schema_path = Path(__file__).parent / "schema.sql"
     sql = schema_path.read_text(encoding="utf-8")
 

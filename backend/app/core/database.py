@@ -8,7 +8,11 @@ from app.core.config import settings
 
 def _build_conninfo() -> str:
     if settings.DATABASE_URL:
-        return settings.DATABASE_URL
+        url = settings.DATABASE_URL.strip()
+        if settings.DB_SSL and "sslmode=" not in url:
+            sep = "&" if "?" in url else "?"
+            url = f"{url}{sep}sslmode=require"
+        return url
     # Keyword/value conninfo safely preserves spaces in DB names like "Kanna Gym"
     escaped_name = settings.DB_NAME.replace("\\", "\\\\").replace("'", "\\'")
     escaped_pw = settings.DB_PASSWORD.replace("\\", "\\\\").replace("'", "\\'")
