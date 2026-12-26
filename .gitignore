@@ -18,6 +18,14 @@ dist-ssr/
 *.local
 *.tsbuildinfo
 
+# Android build outputs
+frontend/android/.gradle/
+frontend/android/build/
+frontend/android/app/build/
+frontend/android/local.properties
+*.apk
+*.aab
+
 # IDE & OS
 .vscode/
 .idea/
