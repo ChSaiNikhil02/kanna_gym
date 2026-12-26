@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, Plus } from 'lucide-react';
-import { api } from '../api/client';
+import { api, readCache } from '../api/client';
 import { DayLedgerData, MonthlyAccountsData } from '../types/gym';
 import { formatDayHeading, formatINR } from '../utils/format';
 import { ExpenseIconBadge } from './Icons';
@@ -29,15 +29,19 @@ export const AccountsScreen: React.FC<AccountsScreenProps> = ({
 }) => {
   const [month, setMonth] = useState('2026-12');
   const [selectedDay, setSelectedDay] = useState<number>(25);
-  const [monthly, setMonthly] = useState<MonthlyAccountsData | null>(null);
-  const [ledger, setLedger] = useState<DayLedgerData | null>(null);
+  const [monthly, setMonthly] = useState<MonthlyAccountsData | null>(() => readCache<MonthlyAccountsData>('accounts-monthly-2026-12'));
+  const [ledger, setLedger] = useState<DayLedgerData | null>(() => readCache<DayLedgerData>('accounts-daily-2026-12-25'));
 
   useEffect(() => {
+    const cached = readCache<MonthlyAccountsData>(`accounts-monthly-${month}`);
+    if (cached) setMonthly(cached);
     api.getMonthlyAccounts(month).then(setMonthly).catch(() => {});
   }, [month, refreshKey]);
 
   const selectedIso = `${month}-${String(selectedDay).padStart(2, '0')}`;
   useEffect(() => {
+    const cached = readCache<DayLedgerData>(`accounts-daily-${selectedIso}`);
+    if (cached) setLedger(cached);
     api.getDayLedger(selectedIso).then(setLedger).catch(() => {});
   }, [selectedIso, refreshKey]);
 

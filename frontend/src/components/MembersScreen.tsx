@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Clock, Pause, Plus } from 'lucide-react';
-import { api } from '../api/client';
+import { Check, Clock, Pause, Plus, RefreshCw } from 'lucide-react';
+import { api, readCache } from '../api/client';
 import { MemberCounts, MemberItem, MemberStatus, ViewMode } from '../types/gym';
 import { getInitials } from '../utils/format';
 import { StatusBadgeCircle } from './Icons';
@@ -26,10 +26,18 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
 }) => {
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
-  const [items, setItems] = useState<MemberItem[]>([]);
-  const [counts, setCounts] = useState<MemberCounts>({ total: 0, paid: 0, unpaid: 0, stopped: 0 });
-  const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [retryTick, setRetryTick] = useState(0);
+
+  const cached = readCache<{ items: MemberItem[]; counts: MemberCounts; pagination: { hasMore: boolean } }>(
+    `members-${filter}`
+  );
+  const [items, setItems] = useState<MemberItem[]>(cached?.items || []);
+  const [counts, setCounts] = useState<MemberCounts>(
+    cached?.counts || { total: 0, paid: 0, unpaid: 0, stopped: 0 }
+  );
+  const [hasMore, setHasMore] = useState(Boolean(cached?.pagination?.hasMore));
+  const [loading, setLoading] = useState(!cached);
+  const [error, setError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
 
   // Debounce search so 100k+ row GIN trigram searches stay buttery smooth
@@ -40,7 +48,24 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    setError(null);
+
+    if (!debouncedQuery) {
+      const c = readCache<{ items: MemberItem[]; counts: MemberCounts; pagination: { hasMore: boolean } }>(
+        `members-${filter}`
+      );
+      if (c) {
+        setItems(c.items);
+        setCounts(c.counts);
+        setHasMore(Boolean(c.pagination?.hasMore));
+        setLoading(false);
+      } else {
+        setLoading(true);
+      }
+    } else {
+      setLoading(true);
+    }
+
     api
       .listMembers({ status: filter, search: debouncedQuery, limit: PAGE_SIZE, offset: 0 })
       .then((res) => {
@@ -48,6 +73,11 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
         setItems(res.items);
         setCounts(res.counts);
         setHasMore(res.pagination.hasMore);
+        setError(null);
+      })
+      .catch((err: Error) => {
+        if (cancelled) return;
+        setError(err.message || 'Could not load members. Check connection.');
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -55,7 +85,7 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [filter, debouncedQuery, refreshKey]);
+  }, [filter, debouncedQuery, refreshKey, retryTick]);
 
   const handleLoadMore = async () => {
     setLoadingMore(true);
@@ -69,6 +99,8 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
       setItems((prev) => [...prev, ...res.items]);
       setCounts(res.counts);
       setHasMore(res.pagination.hasMore);
+    } catch (err) {
+      setError((err as Error).message || 'Could not load more members.');
     } finally {
       setLoadingMore(false);
     }
@@ -140,6 +172,43 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
           </button>
         </div>
 
+        {error && (
+          <div
+            style={{
+              marginTop: 14,
+              padding: '12px 14px',
+              borderRadius: 14,
+              background: '#2a1c11',
+              border: '1px solid rgba(242,153,74,0.3)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+            }}
+          >
+            <span style={{ color: '#f2994a', fontSize: 13, fontWeight: 600 }}>{error}</span>
+            <button
+              type="button"
+              onClick={() => setRetryTick((t) => t + 1)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                background: '#fae042',
+                color: '#111214',
+                padding: '7px 12px',
+                borderRadius: 999,
+                fontSize: 12.5,
+                fontWeight: 800,
+                flexShrink: 0,
+              }}
+            >
+              <RefreshCw size={13} strokeWidth={2.8} />
+              <span>Retry</span>
+            </button>
+          </div>
+        )}
+
         <div style={{ marginTop: 14 }}>
           {loading ? (
             <div style={{ textAlign: 'center', color: '#8f949d', padding: '42px 16px', fontSize: 14.5 }}>
@@ -147,7 +216,7 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
             </div>
           ) : items.length === 0 ? (
             <div style={{ textAlign: 'center', color: '#8f949d', padding: '42px 16px', fontSize: 14.5 }}>
-              No matching members found.
+              {error ? 'Tap Retry above once internet is back.' : 'No matching members found.'}
             </div>
           ) : (
             <>

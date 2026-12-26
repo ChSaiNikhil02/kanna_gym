@@ -1,6 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2 } from 'lucide-react';
-import { api, getAccessToken, setTokens } from './api/client';
+import { CheckCircle2, RefreshCw, WifiOff } from 'lucide-react';
+import {
+  api,
+  getAccessToken,
+  getCachedUser,
+  isNetworkError,
+  readCache,
+  setCachedUser,
+  setTokens,
+} from './api/client';
 import {
   AdminDashboardData,
   AuthUser,
@@ -47,9 +55,10 @@ export function App() {
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
-  const [adminDash, setAdminDash] = useState<AdminDashboardData | null>(null);
-  const [staffHome, setStaffHome] = useState<StaffHomeData | null>(null);
+  const [adminDash, setAdminDash] = useState<AdminDashboardData | null>(() => readCache<AdminDashboardData>('admin-dashboard'));
+  const [staffHome, setStaffHome] = useState<StaffHomeData | null>(() => readCache<StaffHomeData>('staff-home'));
   const [apiError, setApiError] = useState<string | null>(null);
+  const [isOffline, setIsOffline] = useState<boolean>(() => !navigator.onLine);
 
   const [activeModal, setActiveModal] = useState<'none' | 'add-member' | 'request-member' | 'add-expense' | 'add-staff'>('none');
   const [toast, setToast] = useState<string | null>(null);
@@ -63,21 +72,65 @@ export function App() {
 
   const bumpRefresh = () => setRefreshKey((k) => k + 1);
 
-  // Restore session on mount (auto-refreshes via refreshToken if accessToken expired)
+  // Pre-warm Render Free immediately when the app opens!
+  useEffect(() => {
+    api.pingHealth();
+  }, []);
+
+  // Track online/offline & auto-refresh when phone reconnects or returns from background
+  useEffect(() => {
+    const onOnline = () => {
+      setIsOffline(false);
+      setApiError(null);
+      api.pingHealth();
+      bumpRefresh();
+    };
+    const onOffline = () => {
+      setIsOffline(true);
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine) {
+        api.pingHealth();
+        bumpRefresh();
+      }
+    };
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+
+  // Restore session on mount (keeps user logged in with cached profile if offline!)
   useEffect(() => {
     const token = getAccessToken();
+    const cached = getCachedUser();
     if (!token) {
       setAuthLoading(false);
       return;
+    }
+    if (cached) {
+      setUser(cached);
+      setUrlPath(cached.role === 'admin' ? '/admin' : '/staff');
+      setAuthLoading(false);
     }
     api
       .getMe()
       .then((u) => {
         setUser(u);
+        setCachedUser(u);
         setUrlPath(u.role === 'admin' ? '/admin' : '/staff');
       })
-      .catch(() => {
-        setTokens(null, null);
+      .catch((err: Error & { status?: number }) => {
+        // ONLY log out on real 401/403 from server — NEVER when offline!
+        if (!isNetworkError(err) && (err.status === 401 || err.status === 403)) {
+          setTokens(null, null);
+          setCachedUser(null);
+          setUser(null);
+        }
       })
       .finally(() => setAuthLoading(false));
   }, []);
@@ -89,9 +142,12 @@ export function App() {
     if (user.role === 'admin') {
       api
         .getAdminDashboard()
-        .then(setAdminDash)
+        .then((d) => {
+          setAdminDash(d);
+          setApiError(null);
+        })
         .catch((err: Error & { status?: number }) => {
-          if (err.status === 401 || err.status === 403) {
+          if (!isNetworkError(err) && (err.status === 401 || err.status === 403)) {
             handleLogout();
           } else {
             setApiError(err.message);
@@ -100,9 +156,12 @@ export function App() {
     } else {
       api
         .getStaffHome()
-        .then(setStaffHome)
+        .then((d) => {
+          setStaffHome(d);
+          setApiError(null);
+        })
         .catch((err: Error & { status?: number }) => {
-          if (err.status === 401 || err.status === 403) {
+          if (!isNetworkError(err) && (err.status === 401 || err.status === 403)) {
             handleLogout();
           } else {
             setApiError(err.message);
@@ -121,6 +180,7 @@ export function App() {
   const handleAdminLogin = async (identifier: string, password: string) => {
     const res = await api.adminLogin(identifier, password);
     setTokens(res.accessToken, res.refreshToken);
+    setCachedUser(res.user);
     setUser(res.user);
     setOwnerTab('dashboard');
     setSelectedMemberId(null);
@@ -130,6 +190,7 @@ export function App() {
   const handleStaffLogin = async (phone: string, pin: string) => {
     const res = await api.staffLogin(phone, pin);
     setTokens(res.accessToken, res.refreshToken);
+    setCachedUser(res.user);
     setUser(res.user);
     setStaffTab('home');
     setSelectedMemberId(null);
@@ -237,9 +298,52 @@ export function App() {
           </div>
         )}
 
-        {apiError && (
-          <div style={{ margin: 16, padding: 14, borderRadius: 14, background: '#2a1c11', color: '#f2994a', fontSize: 13.5 }}>
-            {apiError}
+        {(isOffline || apiError) && (
+          <div
+            style={{
+              margin: '10px 14px 4px',
+              padding: '10px 13px',
+              borderRadius: 14,
+              background: '#2a1c11',
+              border: '1px solid rgba(242,153,74,0.35)',
+              color: '#f2994a',
+              fontSize: 12.5,
+              fontWeight: 600,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+            }}
+          >
+            <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+              <WifiOff size={15} />
+              <span>
+                {isOffline ? "You're offline — showing saved data" : apiError}
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setApiError(null);
+                api.pingHealth();
+                bumpRefresh();
+              }}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                background: '#fae042',
+                color: '#111214',
+                padding: '6px 10px',
+                borderRadius: 999,
+                fontSize: 12,
+                fontWeight: 800,
+                flexShrink: 0,
+              }}
+            >
+              <RefreshCw size={12} strokeWidth={2.8} />
+              <span>Retry</span>
+            </button>
           </div>
         )}
 

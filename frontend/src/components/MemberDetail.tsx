@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, CalendarPlus, Check, Clock, Delete, HandCoins, Pause, RotateCcw, Wallet, X } from 'lucide-react';
-import { api } from '../api/client';
+import { api, readCache } from '../api/client';
 import { MemberDetailData, PaymentMethod, PaymentMode, ViewMode } from '../types/gym';
 import { formatINR, getInitials, GYM_NAME, openWhatsApp } from '../utils/format';
 import { WhatsAppIcon } from './Icons';
@@ -23,8 +23,8 @@ export const MemberDetail: React.FC<MemberDetailProps> = ({
   onChanged,
 }) => {
   const isOwner = viewMode === 'owner';
-  const [member, setMember] = useState<MemberDetailData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [member, setMember] = useState<MemberDetailData | null>(() => readCache<MemberDetailData>(`member-${memberId}`));
+  const [loading, setLoading] = useState(() => !readCache(`member-${memberId}`));
   const [busy, setBusy] = useState(false);
 
   const [sheet, setSheet] = useState<SheetKind>('none');
@@ -39,10 +39,14 @@ export const MemberDetail: React.FC<MemberDetailProps> = ({
   const [staffPin, setStaffPin] = useState('');
 
   const load = async () => {
-    setLoading(true);
+    const cached = readCache<MemberDetailData>(`member-${memberId}`);
+    if (cached) setMember(cached);
+    else setLoading(true);
     try {
       const d = await api.getMemberDetail(memberId);
       setMember(d);
+    } catch {
+      // keep showing cached member data if offline
     } finally {
       setLoading(false);
     }

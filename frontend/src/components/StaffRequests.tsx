@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Clock, UserPlus, XCircle } from 'lucide-react';
-import { api } from '../api/client';
+import { api, readCache } from '../api/client';
 import { MemberRequestItem } from '../types/gym';
 import { getInitials } from '../utils/format';
 
@@ -10,14 +10,17 @@ interface StaffRequestsProps {
 }
 
 export const StaffRequests: React.FC<StaffRequestsProps> = ({ refreshKey, onOpenRequestMember }) => {
-  const [requests, setRequests] = useState<MemberRequestItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [requests, setRequests] = useState<MemberRequestItem[]>(() => readCache<MemberRequestItem[]>('requests') || []);
+  const [loading, setLoading] = useState(() => !readCache('requests'));
 
   useEffect(() => {
-    setLoading(true);
+    const c = readCache<MemberRequestItem[]>('requests');
+    if (c) setRequests(c);
+    else setLoading(true);
     api
       .listRequests()
       .then(setRequests)
+      .catch(() => {})
       .finally(() => setLoading(false));
   }, [refreshKey]);
 

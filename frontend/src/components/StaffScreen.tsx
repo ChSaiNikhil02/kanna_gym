@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
-import { api } from '../api/client';
+import { api, readCache } from '../api/client';
 import { StaffMemberItem } from '../types/gym';
 import { getInitials, GYM_NAME, openWhatsApp } from '../utils/format';
 import { WhatsAppIcon } from './Icons';
@@ -12,14 +12,17 @@ interface StaffScreenProps {
 }
 
 export const StaffScreen: React.FC<StaffScreenProps> = ({ refreshKey, onOpenAddStaff, onToast }) => {
-  const [staff, setStaff] = useState<StaffMemberItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [staff, setStaff] = useState<StaffMemberItem[]>(() => readCache<StaffMemberItem[]>('staff-list') || []);
+  const [loading, setLoading] = useState(() => !readCache('staff-list'));
 
   useEffect(() => {
-    setLoading(true);
+    const c = readCache<StaffMemberItem[]>('staff-list');
+    if (c) setStaff(c);
+    else setLoading(true);
     api
       .listStaff()
       .then(setStaff)
+      .catch(() => {})
       .finally(() => setLoading(false));
   }, [refreshKey]);
 
