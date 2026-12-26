@@ -33,8 +33,6 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           echo "ANDROID_HOME=${SDK_ROOT}" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=${SDK_ROOT}" >> "$GITHUB_ENV"
-          echo "Using pre-installed Android SDK at: ${SDK_ROOT}"
-          ls -la "${SDK_ROOT}/platforms" || true
           SDKMANAGER="${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
           if [ -x "$SDKMANAGER" ]; then
             yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
@@ -54,15 +52,43 @@ jobs:
         working-directory: frontend
         run: npx cap sync android
 
-      - name: Build Debug APK
+      - name: Build unsigned Release APK (targetSdk 35, Samsung-friendly)
         working-directory: frontend/android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          ./gradlew assembleRelease --no-daemon --stacktrace
 
-      - name: Upload installable APK artifact
+      - name: Zipalign & sign Release APK (v1 + v2 + v3 signatures)
+        run: |
+          BT_DIR="$(ls -d "${ANDROID_HOME}/build-tools/"* | sort -V | tail -n 1)"
+          RAW_APK="frontend/android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          ALIGNED_APK="frontend/android/app/build/outputs/apk/release/app-release-aligned.apk"
+          FINAL_APK="frontend/android/app/build/outputs/apk/release/Vaishnavi-Kanna-Gym.apk"
+
+          keytool -genkeypair -v \
+            -keystore /tmp/kanna-release.keystore \
+            -storepass kannagym2026 \
+            -keypass kannagym2026 \
+            -alias kannagym \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Vaishnavi Kanna Gym, OU=App, O=KannaGym, L=Hyderabad, ST=TS, C=IN"
+
+          "${BT_DIR}/zipalign" -v -p 4 "$RAW_APK" "$ALIGNED_APK"
+          "${BT_DIR}/apksigner" sign \
+            --ks /tmp/kanna-release.keystore \
+            --ks-pass pass:kannagym2026 \
+            --key-pass pass:kannagym2026 \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$FINAL_APK" \
+            "$ALIGNED_APK"
+          "${BT_DIR}/apksigner" verify --verbose "$FINAL_APK"
+          ls -lh "$FINAL_APK"
+
+      - name: Upload signed Release APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: Vaishnavi-Kanna-Gym-APK
-          path: frontend/android/app/build/outputs/apk/debug/app-debug.apk
+          path: frontend/android/app/build/outputs/apk/release/Vaishnavi-Kanna-Gym.apk
           retention-days: 30
