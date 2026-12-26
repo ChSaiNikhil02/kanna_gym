@@ -29,8 +29,8 @@ services:
       - key: JOB_SECRET
         generateValue: true
       - key: ACCESS_TOKEN_EXPIRE_MINUTES
-        value: "15"
+        value: "43200"
       - key: REFRESH_TOKEN_EXPIRE_DAYS
-        value: "7"
+        value: "365"
       - key: APP_TODAY
         value: ""

@@ -23,8 +23,8 @@ class Settings(BaseSettings):
     JWT_SECRET: str = "kanna-gym-access-secret-change-in-production-2026"
     JWT_REFRESH_SECRET: str = "kanna-gym-refresh-secret-change-in-production-2026"
     JOB_SECRET: str = "kanna-gym-job-secret-change-in-production-2026"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
-    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 43200  # 30 days (live can_use_app check still revokes instantly!)
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 365      # 1 year (stay logged in until user taps Logout)
 
     APP_TODAY: str = ""
 

@@ -114,9 +114,14 @@ export function isNetworkError(err: unknown): boolean {
   return e?.name === 'TypeError' || /failed to fetch|network|timeout|load failed/i.test(e?.message || '');
 }
 
+let lastRefreshAt = 0;
 let refreshInFlight: Promise<'ok' | 'auth_failed' | 'offline'> | null = null;
 
 async function tryRefreshTokens(): Promise<'ok' | 'auth_failed' | 'offline'> {
+  // If another request JUST refreshed tokens in the last 3 seconds, reuse them!
+  if (Date.now() - lastRefreshAt < 3000 && getAccessToken()) {
+    return 'ok';
+  }
   if (refreshInFlight) return refreshInFlight;
 
   refreshInFlight = (async () => {
@@ -147,6 +152,7 @@ async function tryRefreshTokens(): Promise<'ok' | 'auth_failed' | 'offline'> {
 
       setTokens(json.data.accessToken, json.data.refreshToken);
       if (json.data.user) setCachedUser(json.data.user);
+      lastRefreshAt = Date.now();
       return 'ok';
     } catch {
       // Network/offline error -> DO NOT log user out!

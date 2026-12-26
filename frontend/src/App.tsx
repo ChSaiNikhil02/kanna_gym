@@ -4,6 +4,7 @@ import {
   api,
   getAccessToken,
   getCachedUser,
+  getRefreshToken,
   isNetworkError,
   readCache,
   setCachedUser,
@@ -104,11 +105,11 @@ export function App() {
     };
   }, []);
 
-  // Restore session on mount (keeps user logged in with cached profile if offline!)
+  // Restore session on mount: if user logged in once, open directly into Dashboard/Home!
   useEffect(() => {
-    const token = getAccessToken();
+    const hasToken = Boolean(getAccessToken() || getRefreshToken());
     const cached = getCachedUser();
-    if (!token) {
+    if (!hasToken) {
       setAuthLoading(false);
       return;
     }
@@ -125,7 +126,7 @@ export function App() {
         setUrlPath(u.role === 'admin' ? '/admin' : '/staff');
       })
       .catch((err: Error & { status?: number }) => {
-        // ONLY log out on real 401/403 from server — NEVER when offline!
+        // ONLY log out if server explicitly rejects BOTH access & refresh tokens!
         if (!isNetworkError(err) && (err.status === 401 || err.status === 403)) {
           setTokens(null, null);
           setCachedUser(null);
