@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from psycopg.errors import InvalidTextRepresentation, UniqueViolation
 from app.core.config import settings
 from app.core.database import close_pool, get_conn, open_pool, test_db_connection
-from app.routers import accounts, auth, dashboard, members, requests, staff
+from app.routers import accounts, auth, dashboard, jobs, members, requests, staff
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("kanna_gym")
@@ -91,3 +91,4 @@ app.include_router(members.router, prefix="/api")
 app.include_router(accounts.router, prefix="/api")
 app.include_router(requests.router, prefix="/api")
 app.include_router(staff.router, prefix="/api")
+app.include_router(jobs.router, prefix="/api")

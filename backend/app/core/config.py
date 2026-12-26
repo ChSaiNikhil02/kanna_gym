@@ -8,7 +8,7 @@ class Settings(BaseSettings):
 
     PORT: int = 4000
     ENV: str = "development"
-    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
+    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173,capacitor://localhost,https://localhost,http://localhost"
 
     DATABASE_URL: str = ""
     DB_HOST: str = "localhost"
@@ -22,6 +22,7 @@ class Settings(BaseSettings):
 
     JWT_SECRET: str = "kanna-gym-access-secret-change-in-production-2026"
     JWT_REFRESH_SECRET: str = "kanna-gym-refresh-secret-change-in-production-2026"
+    JOB_SECRET: str = "kanna-gym-job-secret-change-in-production-2026"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
