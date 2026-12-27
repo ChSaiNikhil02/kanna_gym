@@ -1,0 +1,108 @@
+name: Publish OTA Live Update (Silent / Button)
+
+on:
+  workflow_dispatch:
+    inputs:
+      update_type:
+        description: "silent = auto background install | major = show Update button"
+        required: true
+        default: "silent"
+        type: choice
+        options:
+          - silent
+          - major
+      notes:
+        description: "Short message shown for major updates"
+        required: false
+        default: "New features and improvements"
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - "frontend/src/**"
+      - "frontend/index.html"
+      - "frontend/public/**"
+      - ".github/workflows/ota-update.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  publish-ota:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build React + Tailwind bundle for live Render API
+        working-directory: frontend
+        env:
+          VITE_API_URL: https://kanna-gym-api.onrender.com/api
+        run: npm run build
+
+      - name: Package dist.zip and ota-manifest.json
+        id: pack
+        env:
+          INPUT_TYPE: ${{ github.event.inputs.update_type }}
+          INPUT_NOTES: ${{ github.event.inputs.notes }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          VERSION="1.0.${{ github.run_number }}"
+          cd frontend/dist
+          zip -r -q ../../dist.zip .
+          cd ../..
+
+          BYTES=$(stat -c%s dist.zip)
+          SIZE_MB=$(python3 -c "print(round($BYTES / (1024 * 1024), 2))")
+
+          # Decide silent vs major:
+          # - If manual input is "major" OR commit contains "[major]" OR zip > 3.5 MB -> "major" (shows Update button!)
+          # - Otherwise -> "silent" (downloads quietly in background & applies automatically!)
+          UPDATE_TYPE="silent"
+          if [ "$INPUT_TYPE" = "major" ]; then
+            UPDATE_TYPE="major"
+          elif echo "$COMMIT_MSG" | grep -qi "\[major\]"; then
+            UPDATE_TYPE="major"
+          elif python3 -c "exit(0 if $SIZE_MB > 3.5 else 1)"; then
+            UPDATE_TYPE="major"
+          fi
+
+          NOTES="${INPUT_NOTES:-Latest improvements and bug fixes}"
+          python3 -c "
+          import json
+          data = {
+            'version': '$VERSION',
+            'bundleUrl': 'https://github.com/${{ github.repository }}/releases/download/ota-latest/dist.zip',
+            'sizeMB': $SIZE_MB,
+            'updateType': '$UPDATE_TYPE',
+            'minNativeVersion': 1,
+            'apkUrl': 'https://github.com/${{ github.repository }}/releases/download/ota-latest/Vaishnavi-Kanna-Gym.apk',
+            'notes': '''$NOTES'''.strip()
+          }
+          with open('ota-manifest.json', 'w') as f:
+            json.dump(data, f, indent=2)
+          print('Published manifest:', json.dumps(data, indent=2))
+          "
+
+      - name: Upload dist.zip + ota-manifest.json to GitHub Release (ota-latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view ota-latest >/dev/null 2>&1; then
+            gh release create ota-latest \
+              --title "OTA Live Updates (Latest)" \
+              --notes "Automatic live web bundle updates for Vaishnavi Kanna Gym Android App." \
+              --latest
+          fi
+          gh release upload ota-latest dist.zip ota-manifest.json --clobber

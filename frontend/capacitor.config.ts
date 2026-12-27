@@ -11,6 +11,13 @@ const config: CapacitorConfig = {
     backgroundColor: '#0c0d0f',
     allowMixedContent: false,
   },
+  plugins: {
+    CapacitorUpdater: {
+      // We handle update checks ourselves so small updates run silently
+      // and major UI/native updates show an "Update now" button!
+      autoUpdate: false,
+    },
+  },
 };
 
 export default config;

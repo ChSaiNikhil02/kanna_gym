@@ -5,8 +5,13 @@ on:
   push:
     branches: [main]
     paths:
-      - "frontend/**"
+      - "frontend/android/**"
+      - "frontend/capacitor.config.ts"
+      - "frontend/package.json"
       - ".github/workflows/build-android-apk.yml"
+
+permissions:
+  contents: write
 
 jobs:
   build-apk:
@@ -48,9 +53,15 @@ jobs:
           VITE_API_URL: https://kanna-gym-api.onrender.com/api
         run: npm run build
 
-      - name: Sync web bundle into Capacitor Android project
+      - name: Sync web bundle & OTA plugin into Capacitor Android project
         working-directory: frontend
         run: npx cap sync android
+
+      - name: Bump versionCode for smooth in-place upgrades
+        working-directory: frontend/android/app
+        run: |
+          sed -i "s/versionCode [0-9]\+/versionCode ${{ github.run_number }}/" build.gradle
+          sed -i "s/versionName \"[^\"]*\"/versionName \"1.0.${{ github.run_number }}\"/" build.gradle
 
       - name: Build unsigned Release APK (targetSdk 35, Samsung-friendly)
         working-directory: frontend/android
@@ -58,26 +69,42 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon --stacktrace
 
-      - name: Zipalign & sign Release APK (v1 + v2 + v3 signatures)
+      - name: Zipalign & sign Release APK (uses permanent secret keystore if configured)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           BT_DIR="$(ls -d "${ANDROID_HOME}/build-tools/"* | sort -V | tail -n 1)"
           RAW_APK="frontend/android/app/build/outputs/apk/release/app-release-unsigned.apk"
           ALIGNED_APK="frontend/android/app/build/outputs/apk/release/app-release-aligned.apk"
           FINAL_APK="frontend/android/app/build/outputs/apk/release/Vaishnavi-Kanna-Gym.apk"
 
-          keytool -genkeypair -v \
-            -keystore /tmp/kanna-release.keystore \
-            -storepass kannagym2026 \
-            -keypass kannagym2026 \
-            -alias kannagym \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Vaishnavi Kanna Gym, OU=App, O=KannaGym, L=Hyderabad, ST=TS, C=IN"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > /tmp/kanna-release.keystore
+            KS_PASS="$KEYSTORE_PASSWORD"
+            K_ALIAS="${KEY_ALIAS:-kannagym}"
+            K_PASS="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+          else
+            KS_PASS="kannagym2026"
+            K_ALIAS="kannagym"
+            K_PASS="kannagym2026"
+            keytool -genkeypair -v \
+              -keystore /tmp/kanna-release.keystore \
+              -storepass "$KS_PASS" \
+              -keypass "$K_PASS" \
+              -alias "$K_ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Vaishnavi Kanna Gym, OU=App, O=KannaGym, L=Hyderabad, ST=TS, C=IN"
+          fi
 
           "${BT_DIR}/zipalign" -v -p 4 "$RAW_APK" "$ALIGNED_APK"
           "${BT_DIR}/apksigner" sign \
             --ks /tmp/kanna-release.keystore \
-            --ks-pass pass:kannagym2026 \
-            --key-pass pass:kannagym2026 \
+            --ks-pass "pass:${KS_PASS}" \
+            --key-pass "pass:${K_PASS}" \
+            --ks-key-alias "$K_ALIAS" \
             --v1-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled true \
@@ -92,3 +119,15 @@ jobs:
           name: Vaishnavi-Kanna-Gym-APK
           path: frontend/android/app/build/outputs/apk/release/Vaishnavi-Kanna-Gym.apk
           retention-days: 30
+
+      - name: Publish APK to GitHub Release (ota-latest) for direct in-app upgrades
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view ota-latest >/dev/null 2>&1; then
+            gh release create ota-latest \
+              --title "OTA Live Updates (Latest)" \
+              --notes "Latest release APK and OTA live bundles for Vaishnavi Kanna Gym." \
+              --latest
+          fi
+          gh release upload ota-latest frontend/android/app/build/outputs/apk/release/Vaishnavi-Kanna-Gym.apk --clobber

@@ -32,6 +32,13 @@ import { StaffRequests } from './components/StaffRequests';
 import { MemberDetail } from './components/MemberDetail';
 import { AddExpenseModal, AddMemberModal, AddStaffModal } from './components/Modals';
 import { DumbbellLoader } from './components/DumbbellLoader';
+import {
+  applyMajorOtaUpdate,
+  checkForOtaUpdate,
+  markAppReady,
+  PendingPromptUpdate,
+} from './utils/updater';
+import { Download, Sparkles, X } from 'lucide-react';
 
 function getInitialLoginMode(): LoginScreenMode {
   const path = window.location.pathname.toLowerCase();
@@ -64,6 +71,8 @@ export function App() {
 
   const [activeModal, setActiveModal] = useState<'none' | 'add-member' | 'request-member' | 'add-expense' | 'add-staff'>('none');
   const [toast, setToast] = useState<string | null>(null);
+  const [promptUpdate, setPromptUpdate] = useState<PendingPromptUpdate | null>(null);
+  const [updatingApp, setUpdatingApp] = useState(false);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -74,9 +83,13 @@ export function App() {
 
   const bumpRefresh = () => setRefreshKey((k) => k + 1);
 
-  // Pre-warm Render Free immediately when the app opens!
+  // Pre-warm Render Free & run smart OTA update check on launch
   useEffect(() => {
     api.pingHealth();
+    void markAppReady();
+    void checkForOtaUpdate().then((upd) => {
+      if (upd) setPromptUpdate(upd);
+    });
   }, []);
 
   // Track online/offline & auto-refresh when phone reconnects or returns from background
@@ -489,6 +502,70 @@ export function App() {
         )}
         {activeModal === 'add-staff' && (
           <AddStaffModal onClose={() => setActiveModal('none')} onSubmit={handleAddStaff} />
+        )}
+
+        {/* Shown ONLY for MAJOR / Whole-UI updates or rare Native APK upgrades (small updates install silently!) */}
+        {promptUpdate && (
+          <div className="modal-backdrop" onClick={() => !updatingApp && setPromptUpdate(null)}>
+            <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
+              <div className="modal-handle" />
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                <h2 className="section-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Sparkles size={20} color="#fae042" />
+                  <span>{promptUpdate.kind === 'native' ? 'New app version' : 'Major update ready'}</span>
+                </h2>
+                {!updatingApp && (
+                  <button type="button" onClick={() => setPromptUpdate(null)} style={{ color: '#9ca0a8', padding: 4 }}>
+                    <X size={20} />
+                  </button>
+                )}
+              </div>
+
+              <div style={{ color: '#d1d5db', fontSize: 14, lineHeight: 1.5, marginBottom: 16 }}>
+                <div style={{ fontWeight: 700, color: '#fff', marginBottom: 4 }}>Version {promptUpdate.version}</div>
+                <div>{promptUpdate.notes}</div>
+              </div>
+
+              {promptUpdate.kind === 'major' ? (
+                <button
+                  type="button"
+                  disabled={updatingApp}
+                  className="btn-yellow-full"
+                  onClick={async () => {
+                    setUpdatingApp(true);
+                    try {
+                      await applyMajorOtaUpdate(promptUpdate);
+                    } catch {
+                      setUpdatingApp(false);
+                      showToast('Update failed — check internet and retry');
+                    }
+                  }}
+                >
+                  <Download size={18} strokeWidth={2.5} />
+                  <span>{updatingApp ? 'Updating app...' : 'Update now'}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn-yellow-full"
+                  onClick={() => window.open(promptUpdate.apkUrl, '_blank', 'noopener,noreferrer')}
+                >
+                  <Download size={18} strokeWidth={2.5} />
+                  <span>Download new APK</span>
+                </button>
+              )}
+
+              {!updatingApp && (
+                <button
+                  type="button"
+                  onClick={() => setPromptUpdate(null)}
+                  style={{ width: '100%', marginTop: 10, padding: 10, color: '#9ca0a8', fontSize: 13.5, fontWeight: 600 }}
+                >
+                  Later
+                </button>
+              )}
+            </div>
+          </div>
         )}
       </div>
     </div>
