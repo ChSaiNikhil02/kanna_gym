@@ -2,8 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, Plus } from 'lucide-react';
 import { api, readCache } from '../api/client';
 import { DayLedgerData, MonthlyAccountsData } from '../types/gym';
-import { formatDayHeading, formatINR } from '../utils/format';
+import { formatDayHeading, formatINR, getTodayIstIso } from '../utils/format';
 import { ExpenseIconBadge } from './Icons';
+import { DumbbellLoader } from './DumbbellLoader';
 
 interface AccountsScreenProps {
   refreshKey: number;
@@ -27,15 +28,37 @@ export const AccountsScreen: React.FC<AccountsScreenProps> = ({
   onSelectMember,
   onDownloadToast,
 }) => {
-  const [month, setMonth] = useState('2026-12');
-  const [selectedDay, setSelectedDay] = useState<number>(25);
-  const [monthly, setMonthly] = useState<MonthlyAccountsData | null>(() => readCache<MonthlyAccountsData>('accounts-monthly-2026-12'));
-  const [ledger, setLedger] = useState<DayLedgerData | null>(() => readCache<DayLedgerData>('accounts-daily-2026-12-25'));
+  const initialToday = getTodayIstIso();
+  const initialMonth = initialToday.slice(0, 7);
+  const initialDay = Number(initialToday.split('-')[2]);
+
+  const [month, setMonth] = useState(initialMonth);
+  const [selectedDay, setSelectedDay] = useState<number>(initialDay);
+  const [syncedToServerToday, setSyncedToServerToday] = useState(false);
+  const [monthly, setMonthly] = useState<MonthlyAccountsData | null>(() =>
+    readCache<MonthlyAccountsData>(`accounts-monthly-${initialMonth}`)
+  );
+  const [ledger, setLedger] = useState<DayLedgerData | null>(() =>
+    readCache<DayLedgerData>(`accounts-daily-${initialToday}`)
+  );
 
   useEffect(() => {
     const cached = readCache<MonthlyAccountsData>(`accounts-monthly-${month}`);
     if (cached) setMonthly(cached);
-    api.getMonthlyAccounts(month).then(setMonthly).catch(() => {});
+    api
+      .getMonthlyAccounts(month)
+      .then((res) => {
+        setMonthly(res);
+        // On first load, lock directly onto the backend's exact current today date!
+        if (!syncedToServerToday && res.todayIso) {
+          const serverMonth = res.todayIso.slice(0, 7);
+          const serverDay = Number(res.todayIso.split('-')[2]);
+          setSyncedToServerToday(true);
+          if (serverMonth !== month) setMonth(serverMonth);
+          setSelectedDay(serverDay);
+        }
+      })
+      .catch(() => {});
   }, [month, refreshKey]);
 
   const selectedIso = `${month}-${String(selectedDay).padStart(2, '0')}`;
@@ -48,7 +71,7 @@ export const AccountsScreen: React.FC<AccountsScreenProps> = ({
   if (!monthly) {
     return (
       <div className="screen-scroll">
-        <div className="page-pad" style={{ paddingTop: 32, color: '#9ca0a8' }}>Loading accounts...</div>
+        <DumbbellLoader label="Loading accounts..." />
       </div>
     );
   }

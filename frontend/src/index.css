@@ -49,8 +49,15 @@
   --radius-sm: 14px;
   --radius-pill: 9999px;
 
+  --safe-top: env(safe-area-inset-top, 0px);
+
   --font-display: 'Outfit', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+}
+
+body.is-native {
+  /* Native MainActivity already sits below the black status bar; small neat gap */
+  --safe-top: max(env(safe-area-inset-top, 0px), 6px);
 }
 
 @layer base {
@@ -103,7 +110,23 @@
   position: relative;
   display: flex;
   flex-direction: column;
+  padding-top: var(--safe-top);
   box-shadow: 0 0 80px rgba(0, 0, 0, 0.85);
+}
+
+/* Solid black top bar behind phone status icons (time, Wi-Fi, battery) */
+.phone-shell::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 430px;
+  height: var(--safe-top);
+  background: #000000;
+  z-index: 55;
+  pointer-events: none;
 }
 
 @media (min-width: 480px) {
@@ -1154,4 +1177,46 @@
 @keyframes toastIn {
   from { transform: translate(-50%, -12px); opacity: 0; }
   to { transform: translate(-50%, 0); opacity: 1; }
+}
+
+/* Rotating Dumbbell Loader */
+.dumbbell-loader-ring {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(250, 224, 66, 0.14) 0%, rgba(24, 26, 29, 0.9) 72%);
+  border: 1px solid rgba(250, 224, 66, 0.22);
+  box-shadow: 0 0 28px rgba(250, 224, 66, 0.14);
+}
+
+.dumbbell-loader-orbit {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2.5px solid transparent;
+  border-top-color: #fae042;
+  border-right-color: rgba(250, 224, 66, 0.35);
+  animation: dumbbellSpin 0.95s linear infinite;
+}
+
+.dumbbell-loader-icon {
+  color: #fae042;
+  animation: dumbbellLift 1.15s ease-in-out infinite;
+}
+
+@keyframes dumbbellSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes dumbbellLift {
+  0%, 100% { transform: rotate(-18deg) scale(0.95); }
+  50% { transform: rotate(18deg) scale(1.06); }
+}
+
+/* Keep toast below phone status bar */
+.toast-banner {
+  top: calc(var(--safe-top) + 12px);
 }

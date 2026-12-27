@@ -4,6 +4,7 @@ import { api, readCache } from '../api/client';
 import { StaffMemberItem } from '../types/gym';
 import { getInitials, GYM_NAME, openWhatsApp } from '../utils/format';
 import { WhatsAppIcon } from './Icons';
+import { DumbbellLoader } from './DumbbellLoader';
 
 interface StaffScreenProps {
   refreshKey: number;
@@ -52,7 +53,7 @@ export const StaffScreen: React.FC<StaffScreenProps> = ({ refreshKey, onOpenAddS
         </div>
 
         {loading ? (
-          <div style={{ color: '#8f949d', padding: '24px 0' }}>Loading staff...</div>
+          <DumbbellLoader label="Loading staff..." />
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {staff.map((s) => (

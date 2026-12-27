@@ -16,6 +16,8 @@ import {
   StaffMemberItem,
 } from '../types/gym';
 
+import { getTodayIstIso } from '../utils/format';
+
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 const ACCESS_KEY = 'kanna-gym-access-token';
 const REFRESH_KEY = 'kanna-gym-refresh-token';
@@ -398,7 +400,7 @@ export const api = {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `kanna-gym-accounts-${month || '2026-12'}.csv`;
+    a.download = `kanna-gym-accounts-${month || getTodayIstIso().slice(0, 7)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   },

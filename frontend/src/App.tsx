@@ -31,6 +31,7 @@ import { StaffHome } from './components/StaffHome';
 import { StaffRequests } from './components/StaffRequests';
 import { MemberDetail } from './components/MemberDetail';
 import { AddExpenseModal, AddMemberModal, AddStaffModal } from './components/Modals';
+import { DumbbellLoader } from './components/DumbbellLoader';
 
 function getInitialLoginMode(): LoginScreenMode {
   const path = window.location.pathname.toLowerCase();
@@ -263,8 +264,8 @@ export function App() {
   if (authLoading) {
     return (
       <div className="app-outer">
-        <div className="phone-shell" style={{ alignItems: 'center', justifyContent: 'center', color: '#9ca0a8' }}>
-          Loading...
+        <div className="phone-shell">
+          <DumbbellLoader fullScreen />
         </div>
       </div>
     );
@@ -382,7 +383,7 @@ export function App() {
                   onConfirmHandover={handleConfirmHandover}
                 />
               ) : (
-                <div style={{ padding: 28, color: '#9ca0a8' }}>Loading dashboard...</div>
+                <DumbbellLoader label="Loading dashboard..." />
               ))}
 
             {ownerTab === 'members' && (
@@ -435,7 +436,7 @@ export function App() {
                   }}
                 />
               ) : (
-                <div style={{ padding: 28, color: '#9ca0a8' }}>Loading...</div>
+                <DumbbellLoader />
               ))}
 
             {staffTab === 'members' && (

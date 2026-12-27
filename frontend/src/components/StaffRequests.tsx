@@ -3,6 +3,7 @@ import { CheckCircle2, Clock, UserPlus, XCircle } from 'lucide-react';
 import { api, readCache } from '../api/client';
 import { MemberRequestItem } from '../types/gym';
 import { getInitials } from '../utils/format';
+import { DumbbellLoader } from './DumbbellLoader';
 
 interface StaffRequestsProps {
   refreshKey: number;
@@ -41,7 +42,7 @@ export const StaffRequests: React.FC<StaffRequestsProps> = ({ refreshKey, onOpen
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 18 }}>
           {loading ? (
-            <div style={{ color: '#8f949d', textAlign: 'center', padding: '32px 16px' }}>Loading requests...</div>
+            <DumbbellLoader label="Loading requests..." />
           ) : requests.length === 0 ? (
             <div style={{ color: '#8f949d', textAlign: 'center', padding: '38px 16px', fontSize: 14.5 }}>
               No requests sent yet.

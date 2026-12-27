@@ -4,6 +4,7 @@ import { api, readCache } from '../api/client';
 import { MemberDetailData, PaymentMethod, PaymentMode, ViewMode } from '../types/gym';
 import { formatINR, getInitials, GYM_NAME, openWhatsApp } from '../utils/format';
 import { WhatsAppIcon } from './Icons';
+import { DumbbellLoader } from './DumbbellLoader';
 
 interface MemberDetailProps {
   memberId: string;
@@ -59,10 +60,10 @@ export const MemberDetail: React.FC<MemberDetailProps> = ({
   if (loading || !member) {
     return (
       <div style={{ minHeight: '100vh', background: '#0c0d0f', padding: 20, color: '#9ca0a8' }}>
-        <button type="button" onClick={onBack} style={{ color: '#fff', marginBottom: 24 }}>
+        <button type="button" onClick={onBack} style={{ color: '#fff', marginBottom: 12 }}>
           <ArrowLeft size={23} />
         </button>
-        <div>{loading ? 'Loading member...' : 'Member not found'}</div>
+        {loading ? <DumbbellLoader label="Loading member..." /> : <div>Member not found</div>}
       </div>
     );
   }

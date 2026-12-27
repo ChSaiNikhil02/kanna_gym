@@ -4,6 +4,7 @@ import { api, readCache } from '../api/client';
 import { MemberCounts, MemberItem, MemberStatus, ViewMode } from '../types/gym';
 import { getInitials } from '../utils/format';
 import { StatusBadgeCircle } from './Icons';
+import { DumbbellLoader } from './DumbbellLoader';
 
 interface MembersScreenProps {
   viewMode: ViewMode;
@@ -211,9 +212,7 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
 
         <div style={{ marginTop: 14 }}>
           {loading ? (
-            <div style={{ textAlign: 'center', color: '#8f949d', padding: '42px 16px', fontSize: 14.5 }}>
-              Loading members...
-            </div>
+            <DumbbellLoader label="Loading members..." />
           ) : items.length === 0 ? (
             <div style={{ textAlign: 'center', color: '#8f949d', padding: '42px 16px', fontSize: 14.5 }}>
               {error ? 'Tap Retry above once internet is back.' : 'No matching members found.'}

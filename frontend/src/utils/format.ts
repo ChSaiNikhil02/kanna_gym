@@ -1,6 +1,24 @@
 export const GYM_NAME = 'VAISHNAVI KANNA GYM';
-export const TODAY_ISO = '2026-12-25';
-export const TODAY_LABEL = 'Fri, 25 Dec';
+
+/** Returns real current date in India (Asia/Kolkata) as YYYY-MM-DD */
+export function getTodayIstIso(): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date());
+    const y = parts.find((p) => p.type === 'year')?.value;
+    const m = parts.find((p) => p.type === 'month')?.value;
+    const d = parts.find((p) => p.type === 'day')?.value;
+    if (y && m && d) return `${y}-${m}-${d}`;
+  } catch {
+    // fallback to local device date
+  }
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
 
 export function formatINR(amount: number): string {
   const abs = Math.abs(amount);
@@ -30,7 +48,7 @@ export function openWhatsApp(phone: string, message: string): void {
   window.open(url, '_blank', 'noopener,noreferrer');
 }
 
-export function formatDayHeading(isoDate: string, todayIso = TODAY_ISO): string {
+export function formatDayHeading(isoDate: string, todayIso = getTodayIstIso()): string {
   if (isoDate === todayIso) return 'Today';
   const [y, m, d] = isoDate.split('-').map(Number);
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -51,8 +69,8 @@ export function getPlanFee(plan: string): number {
 }
 
 export function formatDisplayDate(isoDate?: string): string {
-  if (!isoDate) return TODAY_LABEL;
-  const [y, m, d] = isoDate.split('-').map(Number);
+  const target = isoDate || getTodayIstIso();
+  const [y, m, d] = target.split('-').map(Number);
   const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
